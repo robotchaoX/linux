@@ -2967,8 +2967,12 @@ static int process_termination_cpsch(struct device_queue_manager *dqm,
 	enum kfd_unmap_queues_filter filter =
 		KFD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES;
 	bool found = false;
+	bool had_queues;
 
 	dqm_lock(dqm);
+	/* Snapshot queue ownership before the lists are drained below. */
+	had_queues = !list_empty(&qpd->queues_list) ||
+		     !list_empty(&qpd->priv_queue_list);
 
 	/* Clean all kernel queues */
 	list_for_each_entry_safe(kq, kq_next, &qpd->priv_queue_list, list) {
@@ -3011,7 +3015,8 @@ static int process_termination_cpsch(struct device_queue_manager *dqm,
 		}
 	}
 
-	if (!dqm->dev->kfd->shared_resources.enable_mes)
+	if (!dqm->dev->kfd->shared_resources.enable_mes &&
+	    (found || had_queues))
 		retval = execute_queues_cpsch(dqm, filter, 0, USE_DEFAULT_GRACE_PERIOD);
 
 	if ((retval || qpd->reset_wavefronts) &&
